@@ -1,79 +1,27 @@
 
 const express = require("express");
 const cors = require("cors");
-const Database = require("better-sqlite3");
+const { Pool } = require("pg");
 
 const app = express();
-const PORT = 3000;
+const PORT = process.env.PORT || 3000;
 
 // MIDDLEWARE
 app.use(cors());
 app.use(express.json());
 
-// DATABASE
-const db = new Database("scholarpath.db");
-
-// CONTACT MESSAGES TABLE
-db.exec(`
-    CREATE TABLE IF NOT EXISTS messages (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        name TEXT NOT NULL,
-        email TEXT NOT NULL,
-        message TEXT NOT NULL,
-        created_at DATETIME DEFAULT CURRENT_TIMESTAMP
-    )
-`);
-
-// OPPORTUNITIES TABLE
-db.exec(`
-    CREATE TABLE IF NOT EXISTS opportunities (
-        id TEXT PRIMARY KEY,
-        name TEXT NOT NULL,
-        category TEXT NOT NULL,
-        description TEXT NOT NULL,
-        overview TEXT,
-        eligibility TEXT NOT NULL DEFAULT '[]',
-        benefits TEXT NOT NULL DEFAULT '[]',
-        requirements TEXT NOT NULL DEFAULT '[]'
-    )
-`);
-
-// CHECK FOR MISSING OPPORTUNITY COLUMNS
-const columns = db.prepare("PRAGMA table_info(opportunities)").all();
-const columnNames = columns.map(column => column.name);
-
-if (!columnNames.includes("eligibility")) {
-    db.exec("ALTER TABLE opportunities ADD COLUMN eligibility TEXT NOT NULL DEFAULT '[]'");
+// NEON POSTGRESQL DATABASE
+if (!process.env.DATABASE_URL) {
+    console.error("DATABASE_URL is missing.");
+    process.exit(1);
 }
 
-if (!columnNames.includes("benefits")) {
-    db.exec("ALTER TABLE opportunities ADD COLUMN benefits TEXT NOT NULL DEFAULT '[]'");
-}
-
-if (!columnNames.includes("requirements")) {
-    db.exec("ALTER TABLE opportunities ADD COLUMN requirements TEXT NOT NULL DEFAULT '[]'");
-}
-
-// SAVED OPPORTUNITIES TABLE
-db.exec(`
-    CREATE TABLE IF NOT EXISTS saved_opportunities (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        opportunity_id TEXT NOT NULL,
-        client_id TEXT NOT NULL,
-        created_at DATETIME DEFAULT CURRENT_TIMESTAMP
-    )
-`);
-
-const savedColumns = db.prepare(
-    "PRAGMA table_info(saved_opportunities)"
-).all();
-
-if (!savedColumns.some(column => column.name === "client_id")) {
-    db.exec(`
-        ALTER TABLE saved_opportunities
-        ADD COLUMN client_id TEXT NOT NULL DEFAULT 'default'
-    `);
-}
+const db = new Pool({
+    connectionString: process.env.DATABASE_URL,
+    ssl: {
+        rejectUnauthorized: false
+    }
+});
 
 // SIX SCHOLARPATH OPPORTUNITIES
 const opportunities = [
@@ -216,29 +164,65 @@ const opportunities = [
     }
 ];
 
-// INSERT OPPORTUNITIES
-const insertOpportunity = db.prepare(`
-    INSERT INTO opportunities (
-        id, name, category, description, overview,
-        eligibility, benefits, requirements
-    )
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-    ON CONFLICT(id) DO UPDATE SET
-        name = excluded.name,
-        category = excluded.category,
-        description = excluded.description,
-        overview = excluded.overview,
-        eligibility = excluded.eligibility,
-        benefits = excluded.benefits,
-        requirements = excluded.requirements
-    WHERE opportunities.eligibility = '[]'
-      AND opportunities.benefits = '[]'
-      AND opportunities.requirements = '[]'
-`);
+// CREATE TABLES AND INITIALIZE DATABASE
+async function initializeDatabase() {
+    await db.query(`
+        CREATE TABLE IF NOT EXISTS messages (
+            id SERIAL PRIMARY KEY,
+            name TEXT NOT NULL,
+            email TEXT NOT NULL,
+            message TEXT NOT NULL,
+            created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+        )
+    `);
 
-const saveOpportunities = db.transaction(() => {
+    await db.query(`
+        CREATE TABLE IF NOT EXISTS opportunities (
+            id TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            category TEXT NOT NULL,
+            description TEXT NOT NULL,
+            overview TEXT,
+            eligibility TEXT NOT NULL DEFAULT '[]',
+            benefits TEXT NOT NULL DEFAULT '[]',
+            requirements TEXT NOT NULL DEFAULT '[]'
+        )
+    `);
+
+    await db.query(`
+        CREATE TABLE IF NOT EXISTS saved_opportunities (
+            id SERIAL PRIMARY KEY,
+            opportunity_id TEXT NOT NULL REFERENCES opportunities(id) ON DELETE CASCADE,
+            client_id TEXT NOT NULL,
+            created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+        )
+    `);
+
+    await db.query(`
+        CREATE UNIQUE INDEX IF NOT EXISTS unique_saved_opportunity
+        ON saved_opportunities (opportunity_id, client_id)
+    `);
+
+    // INSERT THE SIX SAMPLE OPPORTUNITIES
     for (const opportunity of opportunities) {
-        insertOpportunity.run(
+        await db.query(`
+            INSERT INTO opportunities (
+                id, name, category, description, overview,
+                eligibility, benefits, requirements
+            )
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+            ON CONFLICT (id) DO UPDATE SET
+                name = EXCLUDED.name,
+                category = EXCLUDED.category,
+                description = EXCLUDED.description,
+                overview = EXCLUDED.overview,
+                eligibility = EXCLUDED.eligibility,
+                benefits = EXCLUDED.benefits,
+                requirements = EXCLUDED.requirements
+            WHERE opportunities.eligibility = '[]'
+              AND opportunities.benefits = '[]'
+              AND opportunities.requirements = '[]'
+        `, [
             opportunity.id,
             opportunity.name,
             opportunity.category,
@@ -247,11 +231,11 @@ const saveOpportunities = db.transaction(() => {
             JSON.stringify(opportunity.eligibility),
             JSON.stringify(opportunity.benefits),
             JSON.stringify(opportunity.requirements)
-        );
+        ]);
     }
-});
 
-saveOpportunities();
+    console.log("ScholarPath database initialized.");
+}
 
 // FORMAT DATABASE RECORDS
 function formatOpportunity(row) {
@@ -273,130 +257,169 @@ app.get("/api", (req, res) => {
 });
 
 // GET ALL OPPORTUNITIES
-app.get("/api/opportunities", (req, res) => {
-    const rows = db.prepare("SELECT * FROM opportunities").all();
-    res.json(rows.map(formatOpportunity));
+app.get("/api/opportunities", async (req, res, next) => {
+    try {
+        const result = await db.query(
+            "SELECT * FROM opportunities ORDER BY name"
+        );
+        res.json(result.rows.map(formatOpportunity));
+    } catch (error) {
+        next(error);
+    }
 });
 
 // GET ONE OPPORTUNITY
-app.get("/api/opportunities/:id", (req, res) => {
-    const row = db.prepare(
-        "SELECT * FROM opportunities WHERE id = ?"
-    ).get(req.params.id);
+app.get("/api/opportunities/:id", async (req, res, next) => {
+    try {
+        const result = await db.query(
+            "SELECT * FROM opportunities WHERE id = $1",
+            [req.params.id]
+        );
 
-    if (!row) {
-        return res.status(404).json({
-            error: "Opportunity not found."
-        });
+        if (result.rows.length === 0) {
+            return res.status(404).json({
+                error: "Opportunity not found."
+            });
+        }
+
+        res.json(formatOpportunity(result.rows[0]));
+    } catch (error) {
+        next(error);
     }
-
-    res.json(formatOpportunity(row));
 });
 
 // SAVE AN OPPORTUNITY
-app.post("/api/saved-opportunities", (req, res) => {
-    const { opportunity_id, client_id } = req.body;
+app.post("/api/saved-opportunities", async (req, res, next) => {
+    try {
+        const { opportunity_id, client_id } = req.body;
 
-    if (!opportunity_id || !client_id) {
-        return res.status(400).json({
-            error: "Opportunity ID and client ID are required."
-        });
-    }
+        if (!opportunity_id || !client_id) {
+            return res.status(400).json({
+                error: "Opportunity ID and client ID are required."
+            });
+        }
 
-    const opportunity = db.prepare(
-        "SELECT id FROM opportunities WHERE id = ?"
-    ).get(opportunity_id);
+        const opportunity = await db.query(
+            "SELECT id FROM opportunities WHERE id = $1",
+            [opportunity_id]
+        );
 
-    if (!opportunity) {
-        return res.status(404).json({
-            error: "Opportunity not found."
-        });
-    }
+        if (opportunity.rows.length === 0) {
+            return res.status(404).json({
+                error: "Opportunity not found."
+            });
+        }
 
-    const existing = db.prepare(`
-        SELECT id FROM saved_opportunities
-        WHERE opportunity_id = ? AND client_id = ?
-    `).get(opportunity_id, client_id);
-
-    if (!existing) {
-        db.prepare(`
+        await db.query(`
             INSERT INTO saved_opportunities (opportunity_id, client_id)
-            VALUES (?, ?)
-        `).run(opportunity_id, client_id);
-    }
+            VALUES ($1, $2)
+            ON CONFLICT (opportunity_id, client_id) DO NOTHING
+        `, [opportunity_id, client_id]);
 
-    res.status(201).json({
-        message: "Opportunity saved successfully."
-    });
+        res.status(201).json({
+            message: "Opportunity saved successfully."
+        });
+    } catch (error) {
+        next(error);
+    }
 });
 
 // GET SAVED OPPORTUNITIES
-app.get("/api/saved-opportunities", (req, res) => {
-    const clientId = req.query.client_id;
+app.get("/api/saved-opportunities", async (req, res, next) => {
+    try {
+        const clientId = req.query.client_id;
 
-    if (!clientId) {
-        return res.status(400).json({
-            error: "Client ID is required."
-        });
+        if (!clientId) {
+            return res.status(400).json({
+                error: "Client ID is required."
+            });
+        }
+
+        const result = await db.query(`
+            SELECT opportunities.*
+            FROM saved_opportunities
+            JOIN opportunities
+            ON saved_opportunities.opportunity_id = opportunities.id
+            WHERE saved_opportunities.client_id = $1
+            ORDER BY saved_opportunities.created_at DESC
+        `, [clientId]);
+
+        res.json(result.rows.map(formatOpportunity));
+    } catch (error) {
+        next(error);
     }
-
-    const saved = db.prepare(`
-        SELECT opportunities.*
-        FROM saved_opportunities
-        JOIN opportunities
-        ON saved_opportunities.opportunity_id = opportunities.id
-        WHERE saved_opportunities.client_id = ?
-        ORDER BY saved_opportunities.created_at DESC
-    `).all(clientId);
-
-    res.json(saved.map(formatOpportunity));
 });
 
 // REMOVE A SAVED OPPORTUNITY
-app.delete("/api/saved-opportunities/:id", (req, res) => {
-    const clientId = req.query.client_id;
+app.delete("/api/saved-opportunities/:id", async (req, res, next) => {
+    try {
+        const clientId = req.query.client_id;
 
-    if (!clientId) {
-        return res.status(400).json({
-            error: "Client ID is required."
+        if (!clientId) {
+            return res.status(400).json({
+                error: "Client ID is required."
+            });
+        }
+
+        const result = await db.query(`
+            DELETE FROM saved_opportunities
+            WHERE opportunity_id = $1 AND client_id = $2
+            RETURNING id
+        `, [req.params.id, clientId]);
+
+        res.json({
+            message: result.rowCount
+                ? "Opportunity removed successfully."
+                : "Saved opportunity not found."
         });
+    } catch (error) {
+        next(error);
     }
-
-    const result = db.prepare(`
-        DELETE FROM saved_opportunities
-        WHERE opportunity_id = ? AND client_id = ?
-    `).run(req.params.id, clientId);
-
-    res.json({
-        message: result.changes
-            ? "Opportunity removed successfully."
-            : "Saved opportunity not found."
-    });
 });
 
 // CONTACT FORM
-app.post("/api/contact", (req, res) => {
-    const { name, email, message } = req.body;
+app.post("/api/contact", async (req, res, next) => {
+    try {
+        const { name, email, message } = req.body;
 
-    if (!name || !email || !message) {
-        return res.status(400).json({
-            error: "Please complete all fields."
+        if (!name || !email || !message) {
+            return res.status(400).json({
+                error: "Please complete all fields."
+            });
+        }
+
+        await db.query(`
+            INSERT INTO messages (name, email, message)
+            VALUES ($1, $2, $3)
+        `, [name, email, message]);
+
+        res.status(201).json({
+            message: "Your message was received successfully."
         });
+    } catch (error) {
+        next(error);
     }
+});
 
-    const insert = db.prepare(`
-        INSERT INTO messages (name, email, message)
-        VALUES (?, ?, ?)
-    `);
+// SERVE THE WEBSITE FILES
+app.use(express.static(__dirname));
 
-    insert.run(name, email, message);
-
-    res.status(201).json({
-        message: "Your message was received successfully."
+// HANDLE SERVER ERRORS
+app.use((error, req, res, next) => {
+    console.error("Server error:", error);
+    res.status(500).json({
+        error: "Something went wrong. Please try again later."
     });
 });
 
-// START SERVER
-app.listen(PORT, () => {
-    console.log(`ScholarPath backend running at http://localhost:${PORT}`);
-});
+// START SERVER AFTER DATABASE INITIALIZATION
+initializeDatabase()
+    .then(() => {
+        app.listen(PORT, () => {
+            console.log(`ScholarPath is running on port ${PORT}`);
+        });
+    })
+    .catch(error => {
+        console.error("Database initialization failed:", error);
+        process.exit(1);
+    });
