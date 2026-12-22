@@ -1,0 +1,152 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Deadlines | ScholarPath</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+  <style>
+    .deadline-list {
+      display: grid;
+      gap: 20px;
+    }
+
+    .deadline-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 20px;
+      padding: 24px;
+      background: white;
+      border: 1px solid #e8eaf4;
+      border-radius: 14px;
+    }
+
+    .deadline-item h3 {
+      margin-bottom: 8px;
+    }
+
+    .deadline-date {
+      color: #7965d8;
+      font-weight: 600;
+    }
+
+    .deadline-item button.saved {
+      background: #e8f5ed;
+      color: #247344;
+    }
+  </style>
+</head>
+
+<body>
+
+  <header class="navbar">
+    <a href="index.html" class="logo">Scholar<span>Path.</span></a>
+
+    <nav id="mainNav">
+      <a href="index.html">Home</a>
+      <a href="explore.html">Explore</a>
+      <a href="deadlines.html" class="active">Deadlines</a>
+      <a href="resources.html">Resources</a>
+      <a href="about.html">About</a>
+      <a href="contact.html">Contact</a>
+    </nav>
+
+    <div class="nav-actions">
+      <a href="dashboard.html" class="login-link">Dashboard</a>
+      <button class="menu-toggle" id="menuToggle" aria-label="Toggle navigation">☰</button>
+    </div>
+  </header>
+
+  <main>
+
+    <section class="page-hero">
+      <div class="page-content">
+        <span class="eyebrow">STAY ON TRACK</span>
+        <h1>Never miss an <span>important deadline.</span></h1>
+        <p>
+          Keep track of important application dates and mark
+          deadlines as completed when you finish them.
+        </p>
+      </div>
+    </section>
+
+    <section class="page-content">
+
+      <div class="section-heading">
+        <div>
+          <span class="eyebrow">YOUR TIMELINE</span>
+          <h2>Important deadlines</h2>
+          <p>These are demonstration dates, not verified application deadlines.</p>
+        </div>
+      </div>
+
+      <div class="deadline-list">
+
+        <article class="deadline-item">
+          <div>
+            <span class="category-label">SCHOLARSHIP</span>
+            <h3>International Scholarship</h3>
+            <p>Example application deadline</p>
+            <p class="deadline-date">January 15, 2027</p>
+          </div>
+          <button class="button complete-button" data-id="deadline-1" type="button">
+            Mark as Completed
+          </button>
+        </article>
+
+        <article class="deadline-item">
+          <div>
+            <span class="category-label">TRAINING</span>
+            <h3>Technology Skills Program</h3>
+            <p>Example application deadline</p>
+            <p class="deadline-date">February 28, 2027</p>
+          </div>
+          <button class="button complete-button" data-id="deadline-2" type="button">
+            Mark as Completed
+          </button>
+        </article>
+
+        <article class="deadline-item">
+          <div>
+            <span class="category-label">STUDENT EXCHANGE</span>
+            <h3>Student Exchange Program</h3>
+            <p>Example application deadline</p>
+            <p class="deadline-date">March 10, 2027</p>
+          </div>
+          <button class="button complete-button" data-id="deadline-3" type="button">
+            Mark as Completed
+          </button>
+        </article>
+
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="footer">
+    <div class="footer-content">
+      <div>
+        <a href="index.html" class="logo">Scholar<span>Path.</span></a>
+        <p>Helping students discover opportunities and build their future.</p>
+      </div>
+
+      <div class="footer-links">
+        <a href="explore.html">Explore</a>
+        <a href="deadlines.html">Deadlines</a>
+        <a href="resources.html">Resources</a>
+        <a href="about.html">About</a>
+        <a href="contact.html">Contact</a>
+      </div>
+    </div>
+
+    <p class="copyright">
+      © <span class="current-year"></span> ScholarPath. All rights reserved.
+    </p>
+  </footer>
+
+</body>
+</html>

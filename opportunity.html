@@ -1,0 +1,192 @@
+
+   
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Opportunity Details | ScholarPath</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+  <style>
+    .details-layout {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 25px;
+      align-items: start;
+    }
+
+    .details-section {
+      margin-bottom: 24px;
+    }
+
+    .details-section h2 {
+      margin-bottom: 14px;
+    }
+
+    .details-section ul {
+      padding-left: 22px;
+      line-height: 1.9;
+      color: var(--text);
+    }
+
+    .details-sidebar {
+      position: sticky;
+      top: 25px;
+    }
+
+    .details-sidebar .button {
+      width: 100%;
+      margin-top: 12px;
+      text-align: center;
+    }
+
+    .details-label {
+      color: var(--purple);
+      font-weight: 700;
+      font-size: 13px;
+      letter-spacing: 1px;
+    }
+
+    @media (max-width: 750px) {
+      .details-layout {
+        grid-template-columns: 1fr;
+      }
+
+      .details-sidebar {
+        position: static;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <header class="navbar">
+    <a href="index.html" class="logo">Scholar<span>Path.</span></a>
+
+    <nav id="mainNav">
+      <a href="index.html">Home</a>
+      <a href="explore.html" class="active">Explore</a>
+      <a href="deadlines.html">Deadlines</a>
+      <a href="resources.html">Resources</a>
+      <a href="about.html">About</a>
+      <a href="contact.html">Contact</a>
+    </nav>
+
+    <div class="nav-actions">
+      <a href="dashboard.html" class="login-link">Dashboard</a>
+      <button class="menu-toggle" id="menuToggle" aria-label="Toggle navigation">☰</button>
+    </div>
+  </header>
+
+  <main>
+
+    <section class="page-hero">
+      <div class="page-content">
+        <a href="explore.html" class="text-link">← Back to Opportunities</a>
+        <span class="eyebrow" id="opportunityCategory">OPPORTUNITY DETAILS</span>
+
+        <h1 id="opportunityTitle">
+          International Undergraduate Scholarship
+        </h1>
+
+        <p id="opportunityDescription">
+          Explore educational opportunities and discover possibilities
+          for your academic future.
+        </p>
+      </div>
+    </section>
+
+    <section class="page-content">
+
+      <div class="details-layout">
+
+        <div>
+
+          <article class="content-card details-section">
+            <h2>Overview</h2>
+            <p id="opportunityOverview">
+              Explore this opportunity and review its information
+              before deciding whether to apply.
+            </p>
+          </article>
+
+          <article class="content-card details-section">
+            <h2>Eligibility</h2>
+            <ul id="eligibilityList">
+              <li>Check the official eligibility requirements.</li>
+            </ul>
+          </article>
+
+          <article class="content-card details-section">
+            <h2>Benefits</h2>
+            <ul id="benefitsList">
+              <li>Review the benefits offered by the program.</li>
+            </ul>
+          </article>
+
+          <article class="content-card details-section">
+            <h2>Requirements</h2>
+            <ul id="requirementsList">
+              <li>Review the required application documents.</li>
+            </ul>
+          </article>
+
+        </div>
+
+        <aside class="content-card details-sidebar">
+          <span class="details-label">YOUR NEXT STEP</span>
+          <h2>Interested in this opportunity?</h2>
+
+          <p>
+            Save this opportunity to your dashboard so you can
+            easily find it again.
+          </p>
+
+          <button
+            class="button save-button"
+            data-name="International Undergraduate Scholarship"
+            type="button"
+          >
+            ♡ Save Opportunity
+          </button>
+
+          <a href="deadlines.html" class="button button-secondary">
+            View Deadlines
+          </a>
+
+          <a href="explore.html" class="text-link">
+            Browse More Opportunities →
+          </a>
+        </aside>
+
+      </div>
+
+    </section>
+
+  </main>
+
+  <footer class="footer">
+    <div class="footer-content">
+      <div>
+        <a href="index.html" class="logo">Scholar<span>Path.</span></a>
+        <p>Helping students discover opportunities and build their future.</p>
+      </div>
+
+      <div class="footer-links">
+        <a href="explore.html">Explore</a>
+        <a href="deadlines.html">Deadlines</a>
+        <a href="resources.html">Resources</a>
+        <a href="about.html">About</a>
+        <a href="contact.html">Contact</a>
+      </div>
+    </div>
+
+    <p class="copyright">
+      © <span class="current-year"></span> ScholarPath. All rights reserved.
+    </p>
+  </footer>
+
+</body>
+</html>
